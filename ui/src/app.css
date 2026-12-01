@@ -1,37 +1,36 @@
-:root {
-  --bg: #f7f7f8;
-  --panel: #ffffff;
-  --text: #16181d;
-  --muted: #6b7280;
-  --line: #e4e4e7;
-  --accent: #3b5bdb;
-  --accent-text: #ffffff;
-  --danger: #c92a2a;
-  --warning: #b7791f;
-  --ok: #2f855a;
-  color-scheme: light dark;
-}
+/*
+ * The plugin's own styles, in Stauri's tokens.
+ *
+ * The names are the host's: `theme.js` receives their values from Stauri and
+ * writes them onto `:root`, so the palette here is only a fallback for the
+ * moment before the message arrives. The fallback is the dark theme, Stauri's
+ * default — a plugin is never unstyled, and never flashes white in a dark app.
+ */
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #16181d;
-    --panel: #1e2128;
-    --text: #e8e8ea;
-    --muted: #9aa0aa;
-    --line: #2c3038;
-    --accent: #5c7cfa;
-    --danger: #ff8787;
-    --warning: #f6ad55;
-    --ok: #68d391;
-  }
+:root {
+  --background: #222336;
+  --foreground: #e6e8f2;
+  --card: #2a2c3f;
+  --card-foreground: #e6e8f2;
+  --secondary: #333446;
+  --muted: #333446;
+  --muted-foreground: #9fa4b8;
+  --primary: #64c4ff;
+  --primary-foreground: #0f1a2b;
+  --destructive: #f87171;
+  --warning: #fbbf24;
+  --success: #4ade80;
+  --border: #434454;
+  --input: #434454;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
 
 html, body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--background);
+  color: var(--foreground);
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -41,27 +40,27 @@ h1 { margin: 0 0 14px; font-size: 20px; font-weight: 600; }
 
 label { display: block; margin-bottom: 12px; }
 
-label > span { color: var(--muted); font-size: 12px; }
+label > span { color: var(--muted-foreground); font-size: 12px; }
 
 .row { display: flex; align-items: center; gap: 8px; }
 
 input, select {
   width: 100%;
-  background: var(--panel);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 6px;
   padding: 10px 12px;
   font: inherit;
 }
 
-.suffix { color: var(--muted); }
+.suffix { color: var(--muted-foreground); }
 
-button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); }
+button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--border); }
 
 .primary {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--primary);
+  color: var(--primary-foreground);
   border-color: transparent;
   padding: 9px 14px;
 }
@@ -71,16 +70,18 @@ button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid v
 .quote, .request {
   margin-top: 14px;
   padding: 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
-.ok { color: var(--ok); }
-.bad { color: var(--danger); }
+.ok { color: var(--success); }
+.bad { color: var(--destructive); }
 .warning { color: var(--warning); }
-.error { color: var(--danger); }
-.muted { color: var(--muted); }
-.hint { margin-top: 18px; color: var(--muted); font-size: 12px; }
+.error { color: var(--destructive); }
+.muted { color: var(--muted-foreground); }
+.hint { margin-top: 18px; color: var(--muted-foreground); font-size: 12px; }
+
+.note { display: block; margin-top: 6px; color: var(--muted-foreground); font-size: 12px; }

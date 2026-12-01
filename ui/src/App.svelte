@@ -1,10 +1,16 @@
 <script>
-  // An .eth name purchase, requested from Stauri.
+  // An ENS name purchase, requested from Stauri.
   //
-  // The plugin names the intent and shows what came back; the account, the
-  // password and both transactions stay in the application.
+  // Two domains, one screen: `name.eth` comes from the ENS controller and is
+  // paid in ETH, `name.stateofus.eth` from the Status registrar and paid in
+  // SNT. The plugin names the intent and shows what came back; the account, the
+  // password and every transaction stay in the application.
+  import { call } from './bridge.js';
+
   let name = $state('stauri');
   let years = $state(1);
+  /** `eth` or `stateofus`. */
+  let domain = $state('eth');
   let quote = $state(null);
   let error = $state('');
   let checking = $state(false);
@@ -12,18 +18,10 @@
   let request = $state(null);
   let timer = 0;
 
-  async function call(fn, payload) {
-    const res = await fetch('api/call', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ function: fn, input: JSON.stringify(payload) }),
-    });
-    const body = await res.json();
-    if (!res.ok || (body && body.error)) {
-      throw new Error(body && body.error ? body.error : `HTTP ${res.status}`);
-    }
-    return body;
-  }
+  const suffix = $derived(domain === 'stateofus' ? '.stateofus.eth' : '.eth');
+  const currency = $derived(domain === 'stateofus' ? 'SNT' : 'ETH');
+  /** The Status registrar takes a year at a time; the term is the controller's. */
+  const term = $derived(domain === 'stateofus' ? 1 : years);
 
   function ether(wei) {
     try {
@@ -41,7 +39,7 @@
     error = '';
     quote = null;
     try {
-      quote = await call('ens_quote', { name, years });
+      quote = await call('ens_quote', { name, years: term, domain });
     } catch (e) {
       error = String(e.message ?? e);
     } finally {
@@ -53,12 +51,25 @@
     error = '';
     request = null;
     try {
-      const answer = await call('ens_register_request', { name, years });
+      const answer = await call('ens_register_request', {
+        name,
+        years: term,
+        domain,
+      });
       requestId = answer.id;
       startPolling();
     } catch (e) {
       error = String(e.message ?? e);
     }
+  }
+
+  /** Switching the domain invalidates everything read for the other one. */
+  function switchDomain() {
+    quote = null;
+    error = '';
+    request = null;
+    requestId = '';
+    clearInterval(timer);
   }
 
   function startPolling() {
@@ -85,7 +96,7 @@
       case 'awaiting': return 'Confirm the purchase in Stauri.';
       case 'committing': return 'Sending the commitment…';
       case 'waiting': return 'Waiting for the commitment to age before register.';
-      case 'registering': return 'Sending register…';
+      case 'registering': return 'Sending the transaction…';
       case 'done': return 'Done: the name is yours.';
       case 'failed': return 'The purchase failed.';
       case 'cancelled': return 'Cancelled.';
@@ -101,20 +112,31 @@
 
   <section class="form">
     <label>
+      <span>Domain</span>
+      <select bind:value={domain} onchange={switchDomain} aria-label="Domain">
+        <option value="eth">.eth</option>
+        <option value="stateofus">.stateofus.eth</option>
+      </select>
+    </label>
+
+    <label>
       <span>Name</span>
       <div class="row">
         <input bind:value={name} placeholder="stauri" aria-label="Name" />
-        <span class="suffix">.eth</span>
+        <span class="suffix">{suffix}</span>
       </div>
     </label>
 
     <label>
       <span>Years</span>
-      <select bind:value={years} aria-label="Years">
+      <select bind:value={years} aria-label="Years" disabled={domain === 'stateofus'}>
         {#each [1, 2, 3, 5, 10] as option}
           <option value={option}>{option}</option>
         {/each}
       </select>
+      {#if domain === 'stateofus'}
+        <span class="note">Registered for a year; renew later.</span>
+      {/if}
     </label>
 
     <button class="primary" onclick={check} disabled={checking}>
@@ -129,26 +151,44 @@
   {#if quote}
     <section class="quote">
       <p>
-        <strong>{name}.eth</strong>
+        <strong>{name}{suffix}</strong>
         {#if quote.available}<span class="ok">is available</span>{:else}<span class="bad">is taken</span>{/if}
       </p>
-      <p>Rent for {years} year(s): <span class="mono">{ether(quote.rent)} ETH</span>{#if BigInt(quote.premium) > 0n} (premium <span class="mono">{ether(quote.premium)} ETH</span>){/if}.</p>
-      {#if !quote.controller_ok}
-        <p class="warning">
-          BaseRegistrar does not authorize the controller: register() is rejected in
-          the contract, for every client. Nothing can be bought until that changes.
+
+      {#if domain === 'stateofus'}
+        {#if quote.price !== null && quote.price !== undefined}
+          <p>Price: <span class="mono">{ether(quote.price)} {currency}</span>.</p>
+        {:else}
+          <p class="muted">The price is read in Stauri for the paying account, once you confirm.</p>
+        {/if}
+        <p class="muted">
+          Paid in SNT through the wallet router; the payment and the signature happen in
+          Stauri, after the password.
         </p>
+        <button class="primary" onclick={register} disabled={!quote.available}>
+          Register
+        </button>
+      {:else}
+        <p>Rent for {years} year(s): <span class="mono">{ether(quote.rent)} ETH</span>{#if BigInt(quote.premium) > 0n} (premium <span class="mono">{ether(quote.premium)} ETH</span>){/if}.</p>
+        {#if !quote.controller_ok}
+          <p class="warning">
+            BaseRegistrar does not authorize the controller: register() is rejected in
+            the contract, for every client. Nothing can be bought until that changes.
+          </p>
+        {/if}
+        <button class="primary" onclick={register} disabled={!quote.available || !quote.controller_ok}>
+          Register
+        </button>
       {/if}
-      <button class="primary" onclick={register} disabled={!quote.available || !quote.controller_ok}>
-        Register
-      </button>
     </section>
   {/if}
 
   {#if request}
     <section class="request">
       <p><strong>{statusText(request.state)}</strong></p>
-      {#if request.ready_at > 0 && request.state === 'waiting'}
+      {#if request.domain === 'stateofus'}
+        <p class="muted">The name is recorded in the profile and pushed to contacts after it is on chain.</p>
+      {:else if request.ready_at > 0 && request.state === 'waiting'}
         <p class="muted">Commit is on chain; register goes out after the controller's minimum age.</p>
       {/if}
       {#if request.error}<p class="error">{request.error}</p>{/if}
