@@ -105,10 +105,17 @@ proc validLabel(label: string): bool =
   true
 
 proc payloadFor(input, name: string): string =
+  ## Everything the host needs, and nothing rebuilt by guesswork: `domain`
+  ## decides which registrar answers, and dropping it silently quoted `.eth`
+  ## for a `.stateofus.eth` request.
   var years = findKeyDigits(input, "years")
   if years.len == 0:
     years = "1"
-  "{\"name\":\"" & name & "\",\"years\":" & years & "}"
+  var domain = findKeyString(input, "domain")
+  if domain.len == 0:
+    domain = "eth"
+  "{\"name\":\"" & name & "\",\"years\":" & years &
+    ",\"domain\":\"" & domain & "\"}"
 
 proc requireLabel(input: string): string =
   result = normalizeName(findKeyString(input, "name"))

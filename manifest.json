@@ -1,11 +1,11 @@
 {
   "name": "ens",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "ENS dApp for Stauri: register a .eth name from the wallet, written in Nim.",
   "wasm": [
     {
-      "url": "https://github.com/magnus-redkin/stauri-dapp-ens/releases/download/v0.1.2/ens.wasm",
-      "hash": "8ec83598859e82d87bd1a7f6b89dfb3cae4d0da515231c0d84146379c4e5a150"
+      "url": "https://github.com/magnus-redkin/stauri-dapp-ens/releases/download/v0.1.3/ens.wasm",
+      "hash": "bd21d21e58ad8ba90de64581af5452e351a415b2634ae0fe40b94e8ec5c0336f"
     }
   ],
   "memory": {
@@ -26,8 +26,8 @@
       "ens_request_status"
     ],
     "ui": {
-      "url": "https://github.com/magnus-redkin/stauri-dapp-ens/releases/download/v0.1.2/ens-ui.tar.gz",
-      "hash": "da9fd39f3aced64d4b35d5fb39fc551e610b8a344402926536b7d059b0a407f6"
+      "url": "https://github.com/magnus-redkin/stauri-dapp-ens/releases/download/v0.1.3/ens-ui.tar.gz",
+      "hash": "c1108fd8d489ea2f3c3c0b8966fc973c4e281b20fb5e60138b2adfd32dcd3607"
     }
   }
 }
