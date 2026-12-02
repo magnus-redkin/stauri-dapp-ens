@@ -1,19 +1,26 @@
 <script>
-  // An ENS name purchase, requested from Stauri.
+  // Buying an ENS name, requested from Stauri.
   //
-  // Two domains, one screen: `name.eth` comes from the ENS controller and is
-  // paid in ETH, `name.stateofus.eth` from the Status registrar and paid in
-  // SNT. The plugin names the intent and shows what came back; the account, the
-  // password and every transaction stay in the application.
+  // The screen is a three-step flow, one step per button: check the name,
+  // check what it costs, register. Nothing is looked up before the user asks —
+  // an automatic check on mount answers for an empty name and leaves a verdict
+  // on screen that belongs to no name at all.
+  //
+  // Two domains share the flow: `name.eth` comes from the ENS controller and is
+  // paid in ETH; `name.stateofus.eth` from the Status registrar and paid in SNT.
+  // The account, the password and every transaction stay in the application.
   import { call } from './bridge.js';
 
-  let name = $state('stauri');
+  /** Empty on purpose: the placeholder shows the shape, the user types a name. */
+  let name = $state('');
   let years = $state(1);
   /** `eth` or `stateofus`. The Status name is what Stauri itself can register. */
   let domain = $state('stateofus');
   let quote = $state(null);
   let error = $state('');
   let checking = $state(false);
+  /** `idle` → `checked` (a name was looked up) → `priced` (its cost was shown). */
+  let stage = $state('idle');
   let requestId = $state('');
   let request = $state(null);
   let timer = 0;
@@ -22,6 +29,7 @@
   const currency = $derived(domain === 'stateofus' ? 'SNT' : 'ETH');
   /** The Status registrar takes a year at a time; the term is the controller's. */
   const term = $derived(domain === 'stateofus' ? 1 : years);
+  const canCheck = $derived(name.trim().length >= 3 && !checking);
 
   function ether(wei) {
     try {
@@ -34,17 +42,48 @@
     }
   }
 
-  async function check() {
+  /**
+   * Forgets everything read for the previous name.
+   *
+   * Called on every edit: without it a verdict for one name would stay on
+   * screen while the field shows another, which is the one thing this screen
+   * must never do.
+   */
+  function reset() {
+    quote = null;
+    stage = 'idle';
+    error = '';
+    request = null;
+    requestId = '';
+    clearInterval(timer);
+  }
+
+  async function checkName() {
+    if (!canCheck) return;
+    reset();
     checking = true;
     error = '';
-    quote = null;
     try {
       quote = await call('ens_quote', { name, years: term, domain });
+      stage = 'checked';
     } catch (e) {
       error = String(e.message ?? e);
     } finally {
       checking = false;
     }
+  }
+
+  /**
+   * Reveals the cost of the name that was just checked.
+   *
+   * `.eth` already came with its rent in the check — the price is one call for
+   * this registrar. For `.stateofus.eth` the router's price needs the paying
+   * account, so it is read in Stauri's confirmation dialog, where the account
+   * is known; this step says so instead of guessing a number.
+   */
+  function checkPrice() {
+    if (!quote?.available) return;
+    stage = 'priced';
   }
 
   async function register() {
@@ -61,15 +100,6 @@
     } catch (e) {
       error = String(e.message ?? e);
     }
-  }
-
-  /** Switching the domain invalidates everything read for the other one. */
-  function switchDomain() {
-    quote = null;
-    error = '';
-    request = null;
-    requestId = '';
-    clearInterval(timer);
   }
 
   function startPolling() {
@@ -103,8 +133,6 @@
       default: return state;
     }
   }
-
-  check();
 </script>
 
 <main>
@@ -113,75 +141,100 @@
   <section class="form">
     <label>
       <span>Domain</span>
-      <select bind:value={domain} onchange={switchDomain} aria-label="Domain">
-        <option value="eth">.eth</option>
+      <select
+        bind:value={domain}
+        onchange={reset}
+        aria-label="Domain"
+      >
         <option value="stateofus">.stateofus.eth</option>
+        <option value="eth">.eth</option>
       </select>
     </label>
 
     <label>
       <span>Name</span>
       <div class="row">
-        <input bind:value={name} placeholder="stauri" aria-label="Name" />
+        <input
+          bind:value={name}
+          oninput={reset}
+          placeholder="stauri"
+          aria-label="Name"
+          autocapitalize="off"
+          spellcheck="false"
+        />
         <span class="suffix">{suffix}</span>
       </div>
     </label>
 
-    <label>
-      <span>Years</span>
-      <select bind:value={years} aria-label="Years" disabled={domain === 'stateofus'}>
-        {#each [1, 2, 3, 5, 10] as option}
-          <option value={option}>{option}</option>
-        {/each}
-      </select>
-      {#if domain === 'stateofus'}
-        <span class="note">Registered for a year; renew later.</span>
-      {/if}
-    </label>
+    {#if domain === 'eth'}
+      <label>
+        <span>Years</span>
+        <select bind:value={years} onchange={reset} aria-label="Years">
+          {#each [1, 2, 3, 5, 10] as option}
+            <option value={option}>{option}</option>
+          {/each}
+        </select>
+      </label>
+    {:else}
+      <p class="note">Registered for a year; renew later.</p>
+    {/if}
 
-    <button class="primary" onclick={check} disabled={checking}>
-      {checking ? 'Checking…' : 'Check price'}
-    </button>
+    {#if stage === 'idle'}
+      <button class="primary" onclick={checkName} disabled={!canCheck}>
+        {checking ? 'Checking…' : 'Check name'}
+      </button>
+    {/if}
   </section>
 
   {#if error}
     <p class="error">{error}</p>
   {/if}
 
-  {#if quote}
+  {#if stage !== 'idle' && quote}
     <section class="quote">
       <p>
-        <strong>{name}{suffix}</strong>
+        <strong>{name.trim()}{suffix}</strong>
         {#if quote.available}<span class="ok">is available</span>{:else}<span class="bad">is taken</span>{/if}
       </p>
 
-      {#if domain === 'stateofus'}
-        {#if !quote.available && quote.owner}
+      {#if !quote.available}
+        {#if quote.owner}
           <p class="muted">Owner: <span class="mono">{quote.owner}</span></p>
         {/if}
-        {#if quote.price !== null && quote.price !== undefined}
-          <p>Price: <span class="mono">{ether(quote.price)} {currency}</span>.</p>
-        {:else}
-          <p class="muted">The price is read in Stauri for the paying account, once you confirm.</p>
-        {/if}
-        <p class="muted">
-          Paid in SNT through the wallet router; the payment and the signature happen in
-          Stauri, after the password.
-        </p>
-        <button class="primary" onclick={register} disabled={!quote.available}>
-          Register
-        </button>
+        <button class="ghost" onclick={reset}>Try another name</button>
       {:else}
-        <p>Rent for {years} year(s): <span class="mono">{ether(quote.rent)} ETH</span>{#if BigInt(quote.premium) > 0n} (premium <span class="mono">{ether(quote.premium)} ETH</span>){/if}.</p>
-        {#if !quote.controller_ok}
-          <p class="warning">
-            BaseRegistrar does not authorize the controller: register() is rejected in
-            the contract, for every client. Nothing can be bought until that changes.
-          </p>
+        {#if stage === 'checked'}
+          <button class="primary" onclick={checkPrice}>Check price</button>
+        {:else}
+          {#if domain === 'stateofus'}
+            <p class="muted">
+              The price is in SNT and is read in Stauri for the paying account, once you
+              confirm: the wallet router quotes it for that address.
+            </p>
+            <p class="muted">
+              Paid through the wallet router; the payment and the signature happen in
+              Stauri, after the password.
+            </p>
+          {:else}
+            <p>
+              Rent for {years} year(s): <span class="mono">{ether(quote.rent)} ETH</span>{#if BigInt(quote.premium) > 0n} (premium <span class="mono">{ether(quote.premium)} ETH</span>){/if}.
+            </p>
+            {#if !quote.controller_ok}
+              <p class="warning">
+                BaseRegistrar does not authorize the controller: register() is rejected
+                in the contract, for every client. Nothing can be bought until that
+                changes.
+              </p>
+            {/if}
+          {/if}
+          <button
+            class="primary"
+            onclick={register}
+            disabled={domain === 'eth' && !quote.controller_ok}
+          >
+            Register
+          </button>
         {/if}
-        <button class="primary" onclick={register} disabled={!quote.available || !quote.controller_ok}>
-          Register
-        </button>
       {/if}
     </section>
   {/if}
