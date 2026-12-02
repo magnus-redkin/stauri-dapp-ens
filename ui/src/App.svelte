@@ -124,6 +124,7 @@
   function statusText(state) {
     switch (state) {
       case 'awaiting': return 'Confirm the purchase in Stauri.';
+      case 'checking': return 'Reading the price and the route…';
       case 'committing': return 'Sending the commitment…';
       case 'waiting': return 'Waiting for the commitment to age before register.';
       case 'registering': return 'Sending the transaction…';
