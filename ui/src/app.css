@@ -85,3 +85,14 @@ button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid v
 .hint { margin-top: 18px; color: var(--muted-foreground); font-size: 12px; }
 
 .note { display: block; margin-top: 6px; color: var(--muted-foreground); font-size: 12px; }
+
+/* A webview zooms the page when a focused control's text is smaller than 16px,
+   which on a phone leaves the user looking at a magnified screen they must
+   pinch back. The desktop size stays; only narrow screens switch. */
+@media (max-width: 700px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

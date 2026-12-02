@@ -58,6 +58,23 @@
     clearInterval(timer);
   }
 
+  /**
+   * Enter in the name field walks the flow forward.
+   *
+   * The field keeps the focus while the steps appear, so the natural gesture is
+   * to press Enter again rather than to reach for the mouse: the first press
+   * checks the name, the next one reveals the price.
+   */
+  function onNameKeydown(event) {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (stage === 'idle') {
+      void checkName();
+    } else if (stage === 'checked' && quote?.available) {
+      checkPrice();
+    }
+  }
+
   async function checkName() {
     if (!canCheck) return;
     reset();
@@ -158,10 +175,12 @@
         <input
           bind:value={name}
           oninput={reset}
+          onkeydown={onNameKeydown}
           placeholder="stauri"
           aria-label="Name"
           autocapitalize="off"
           spellcheck="false"
+          enterkeyhint="go"
         />
         <span class="suffix">{suffix}</span>
       </div>
