@@ -9,8 +9,8 @@
 
   let name = $state('stauri');
   let years = $state(1);
-  /** `eth` or `stateofus`. */
-  let domain = $state('eth');
+  /** `eth` or `stateofus`. The Status name is what Stauri itself can register. */
+  let domain = $state('stateofus');
   let quote = $state(null);
   let error = $state('');
   let checking = $state(false);
@@ -156,6 +156,9 @@
       </p>
 
       {#if domain === 'stateofus'}
+        {#if !quote.available && quote.owner}
+          <p class="muted">Owner: <span class="mono">{quote.owner}</span></p>
+        {/if}
         {#if quote.price !== null && quote.price !== undefined}
           <p>Price: <span class="mono">{ether(quote.price)} {currency}</span>.</p>
         {:else}
